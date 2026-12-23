@@ -1,5 +1,5 @@
 // Permite abrir la app sin señal. Cambia VERSION cuando publiques cambios.
-const VERSION = 'mis-gastos-v1';
+const VERSION = 'mis-gastos-v2';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/app.js', './js/store.js', './js/calc.js', './js/seed.js', './js/config.js', './js/views.js', './js/ui.js',

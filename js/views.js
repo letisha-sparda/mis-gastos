@@ -1,7 +1,7 @@
 // Pantallas de la app. Cada función regresa HTML; app.js las pinta y atiende los clics (data-act).
 import * as store from './store.js';
 import * as C from './calc.js';
-import { MESES, MESES_CORTO, TIPOS, CHECKS, LECCIONES } from './seed.js';
+import { MESES, MESES_CORTO, TIPOS, CHECKS, CAPSULAS } from './seed.js';
 import { esc, sheetHeader, todayISO, ICONOS } from './ui.js';
 
 const { money, pct } = C;
@@ -86,7 +86,8 @@ export function panel(st) {
     <div><div class="eyebrow">Así va tu mes</div><h1 class="title">${MESES[st.month]} ${st.year}</h1></div>
     <div class="actions">${monthSwitcher(st)}${regBtn}</div>
   </div>
-  <div class="grid g4">
+  <a class="card avail-link" href="#/presupuesto">${availability(C.budget(st.year, st.month))}<span class="small avail-go">Ver y editar mi presupuesto <i class="ti ti-chevron-right"></i></span></a>
+  <div class="grid g4 section">
     ${kpi('<i class="ti ti-cash"></i> Depositado', money(b.ingresos), `Plan ${money(p.ingreso)}`)}
     ${kpi('<i class="ti ti-shopping-bag"></i> Gastado', money(b.gastos), `de ${money(p.metaGasto)} de tope`)}
     ${kpi('<i class="ti ti-wallet"></i> Te queda del tope', money(restante), restante < 0 ? 'Te pasaste del tope' : `${pct(p.metaGasto ? b.gastos / p.metaGasto : 0)} usado`, bar(b.gastos, p.metaGasto), 'accent')}
@@ -131,7 +132,6 @@ export function panel(st) {
         <tr><td>Ahorro extra</td><td>${money(b.ahorro)}</td></tr>
         <tr class="tot"><td>Flujo de efectivo</td><td class="${b.flujo < 0 ? 'danger' : ''}">${money(b.flujo)}</td></tr>
       </table>
-      <div class="note" style="margin-top:10px"><i class="ti ti-info-circle"></i><span>Sin asignar según tu plan: <b>${money(p.sinAsignar)}</b>${p.faltanCuotas ? '. Aún no incluye cuotas de tarjetas o préstamo que no has escrito.' : '.'}</span></div>
     </div>
   </div>`;
 }
@@ -287,11 +287,104 @@ export function tarjetas(st) {
   </div>`;
 }
 
+// ---------------- Presupuesto del mes ----------------
+function availability(g) {
+  const base = Math.max(g.ingreso.valor, g.noDisponible) || 1;
+  const w = (v) => `width:${(Math.max(0, v) / base * 100).toFixed(1)}%`;
+  const neg = g.disponible < 0;
+  const label = g.cerrado ? (neg ? 'Te faltó en el mes' : 'Te sobró en el mes') : (neg ? 'Te falta para cubrir tu mes' : 'Disponible este mes');
+  return `<div class="avail">
+    <div class="avail-l">${label}</div>
+    <div class="avail-v ${neg ? 'danger' : ''}">${money(Math.abs(g.disponible))}</div>
+    <div class="avail-bar"><span class="u" style="${w(g.usado)}"></span><span class="a" style="${w(g.apartado)}"></span><span class="d" style="${w(g.disponible)}"></span></div>
+    <div class="avail-k">
+      <div><span><i class="u"></i>Ya usado</span><b>${money(g.usado)}</b></div>
+      <div><span><i class="a"></i>Apartado</span><b>${money(g.apartado)}</b></div>
+      <div><span><i class="d"></i>Disponible</span><b>${money(Math.max(0, g.disponible))}</b></div>
+    </div></div>`;
+}
+
+export function presupuesto(st) {
+  const g = C.budget(st.year, st.month);
+  const mes = MESES[st.month].toLowerCase();
+  const input = (group, id, r, label) => `<span class="bud-in">
+      ${r.editado ? `<button class="icon-btn mini" data-act="budget-reset" data-group="${group}" data-id="${esc(id)}" aria-label="Volver a ${money(r.auto)} en ${esc(label)}" title="Volver a ${money(r.auto)}"><i class="ti ti-arrow-back-up"></i></button>` : ''}
+      <input id="bud-${group}-${esc(id)}" class="input" type="number" inputmode="decimal" min="0" step="1" data-act="budget" data-group="${group}" data-id="${esc(id)}" value="${r.valor}" aria-label="Presupuesto de ${esc(label)}"></span>`;
+  const row = (group, r, detail) => `<div class="bud-row">
+      <span class="cat-ico"><i class="ti ${esc(r.icon)}"></i></span>
+      <div class="bud-n"><b>${esc(r.name)}</b><div class="tiny muted">${esc(r.fuente)}</div></div>
+      ${input(group, r.id, r, r.name)}
+      <div class="bud-d">${bar(r.real, r.valor)}<div class="tiny ${r.real > r.valor ? 'danger' : 'muted'}">${detail}</div></div></div>`;
+  const catDetail = (r) => (r.real > r.valor ? `Llevas ${money(r.real)}. Te pasaste por ${money(r.real - r.valor)}`
+    : `Llevas ${money(r.real)}. ${g.cerrado ? 'Sobraron' : 'Te quedan'} ${money(r.valor - r.real)}`);
+  const payDetail = (r) => `Pagaste ${money(r.real)}${r.cubierto ? `. ${money(r.cubierto)} ya contaban como gasto` : ''}${r.apartado ? `. Apartado ${money(r.apartado)}` : ''}`;
+
+  return `
+  <div class="topbar">
+    <div><div class="eyebrow">Tu dinero, antes de gastarlo</div><h1 class="title">Presupuesto</h1></div>
+    <div class="actions">${monthSwitcher(st)}${regBtn}</div>
+  </div>
+  <div class="grid split">
+    <div class="card">
+      <div class="card-h"><h2 class="card-t">Gastos de ${mes}</h2><button class="btn ghost" data-act="new-cat"><i class="ti ti-plus"></i> Categoría</button></div>
+      ${g.cats.map((r) => row('cats', r, catDetail(r))).join('')}
+      ${g.sinCategoria ? `<div class="bud-tot"><span>Sin categoría</span><span>${money(g.sinCategoria)} gastados</span></div>` : ''}
+      <div class="bud-tot"><b>Total</b><b>${money(g.gastado)} de ${money(g.totalCats)}</b></div>
+    </div>
+    <div class="stack bud-side">
+      <div class="card">${availability(g)}</div>
+      <div class="card">
+        <div class="card-h"><h2 class="card-t">Lo que entra</h2></div>
+        <div class="bud-row"><span class="cat-ico"><i class="ti ti-cash"></i></span><div class="bud-n"><b>Ingreso del mes</b><div class="tiny muted">${esc(g.ingreso.fuente)}</div></div>${input('ingreso', '', g.ingreso, 'ingreso del mes')}</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2 class="card-t">Pagos y ahorro</h2></div>
+        ${g.pagos.map((r) => row('pagos', r, payDetail(r))).join('')}
+        ${row('ahorro', { ...g.ahorro, id: '', name: 'Ahorro extra', icon: 'ti-pig-money' }, `Llevas ${money(g.ahorro.real)}`).replace('tiny danger', 'tiny muted').replace('bar over', 'bar full')}
+      </div>
+      <div class="note"><i class="ti ti-info-circle"></i><span>Los montos se calculan con el promedio de lo que has registrado en meses anteriores. Si una categoría aún no tiene historial, usa tu tope. Cambia cualquiera: solo afecta a ${mes}. “Apartado” es lo que presupuestaste y todavía no gastas.</span></div>
+      ${g.editado ? `<button class="btn" data-act="budget-reset-all"><i class="ti ti-arrow-back-up"></i> Volver a calcular ${mes}</button>` : ''}
+    </div>
+  </div>`;
+}
+
+// ---------------- Aprende ----------------
+export function aprende(st) {
+  const c = CAPSULAS[st.month];
+  const chk = store.get(`chk-${st.year}-${st.month}`)?.data || {};
+  const pr = C.capsuleProgress(st.year);
+  const done = pr.porMes[st.month];
+  return `
+  <div class="topbar">
+    <div><div class="eyebrow">Educación financiera</div><h1 class="title">Aprende</h1></div>
+    <div class="actions">${monthSwitcher(st)}</div>
+  </div>
+  <div class="grid split">
+    <div class="stack">
+      <div class="lesson capsule">
+        <div class="small muted">Cápsula de ${MESES[st.month].toLowerCase()}</div>
+        <h2 class="q">${esc(c.titulo)}</h2>
+        <p>${esc(c.texto)}</p>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2 class="card-t">Mi checklist</h2><span class="pill ${done === c.checks.length ? 'ok' : ''}">${done} de ${c.checks.length}</span></div>
+        ${c.checks.map((t, k) => `<label class="check"><input type="checkbox" data-act="check" data-k="c${k}" ${chk[`c${k}`] ? 'checked' : ''}> ${esc(t)}</label>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2 class="card-t">Mi avance ${st.year}</h2><b class="cap-pct">${pct(pr.progreso)}</b></div>
+      <div class="bar"><span style="width:${(pr.progreso * 100).toFixed(1)}%"></span></div>
+      <div class="tiny muted" style="margin:6px 0 10px">${pr.hechas} de ${pr.total} actividades hechas</div>
+      ${CAPSULAS.map((x, i) => `<button class="cap-row ${i === st.month ? 'on' : ''}" data-act="cap-month" data-m="${i}"><span class="tiny muted">${MESES_CORTO[i]}</span><span>${esc(x.titulo)}</span><span class="tiny ${pr.porMes[i] === x.checks.length ? 'ok' : 'muted'}">${pr.porMes[i]}/${x.checks.length}</span></button>`).join('')}
+    </div>
+  </div>`;
+}
+
 // ---------------- Metas ----------------
 export function metas(st) {
   const s = C.savings(st.year);
   const chk = store.get(`chk-${st.year}-${st.month}`)?.data || {};
-  const [tema, frase, reto] = LECCIONES[st.month];
+  const capHechas = C.capsuleProgress(st.year).porMes[st.month];
   const dots = MESES_CORTO.map((m, i) => {
     const c = store.get(`chk-${st.year}-${i}`)?.data || {};
     const k = CHECKS.filter(([key]) => c[key]).length;
@@ -312,12 +405,11 @@ export function metas(st) {
     </div>
     <div class="stack">
       <div class="card kpi accent"><div class="lbl"><i class="ti ti-building"></i> Fondo de nómina</div><div class="val">${money(s.nominaAnual)}</div><div class="sub">Proyección: ${money(s.nomina)} al mes × 12. No se suma a tu efectivo.</div></div>
-      <div class="lesson">
-        <div class="tiny muted">Lección de ${MESES[st.month].toLowerCase()} · ${esc(tema)}</div>
-        <div class="q">“${esc(frase)}”</div>
-        <div class="small" style="color:var(--p800)"><b style="font-weight:600">Mini reto:</b> ${esc(reto)}</div>
-        <label class="check" style="margin-top:6px"><input type="checkbox" data-act="check" data-k="reto" ${chk.reto ? 'checked' : ''}> Reto cumplido</label>
-      </div>
+      <a class="lesson lesson-link" href="#/aprende">
+        <div class="small muted">Cápsula de ${MESES[st.month].toLowerCase()}</div>
+        <div class="q">${esc(CAPSULAS[st.month].titulo)}</div>
+        <div class="small">${capHechas} de ${CAPSULAS[st.month].checks.length} actividades hechas <i class="ti ti-chevron-right"></i></div>
+      </a>
     </div>
     <div class="card">
       <div class="card-h"><h2 class="card-t">Check-in de ${MESES[st.month].toLowerCase()}</h2></div>
@@ -391,6 +483,8 @@ export function ajustes(st) {
 export function mas() {
   return `<div class="topbar"><h1 class="title">Más</h1></div>
   <div class="card more-list">
+    <a href="#/presupuesto"><span class="cat-ico"><i class="ti ti-calculator"></i></span>Presupuesto del mes<i class="ti ti-chevron-right"></i></a>
+    <a href="#/aprende"><span class="cat-ico"><i class="ti ti-book"></i></span>Aprende: cápsulas y checklist<i class="ti ti-chevron-right"></i></a>
     <a href="#/tarjetas"><span class="cat-ico"><i class="ti ti-credit-card"></i></span>Tarjetas y préstamo<i class="ti ti-chevron-right"></i></a>
     <a href="#/metas"><span class="cat-ico"><i class="ti ti-target-arrow"></i></span>Metas y hábitos<i class="ti ti-chevron-right"></i></a>
     <a href="#/ajustes"><span class="cat-ico"><i class="ti ti-settings"></i></span>Ajustes, plan y respaldo<i class="ti ti-chevron-right"></i></a>

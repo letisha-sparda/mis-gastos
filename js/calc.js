@@ -3,6 +3,7 @@
 // - "Pago tarjeta/préstamo" baja la deuda y sale del banco, pero NO es otro gasto.
 // - El flujo de efectivo solo toma lo que entra o sale de tu cuenta de débito.
 import * as store from './store.js';
+import { CAPSULAS } from './seed.js';
 
 const n = (v) => Number(v) || 0;
 
@@ -180,4 +181,103 @@ export function signals(y, mi) {
   const sinTope = categories().filter((c) => !n(c.data.meta)).length;
   if (sinTope) out.push({ level: 'info', icon: 'ti-list-check', text: `${sinTope} categorías siguen sin tope. $0 es "pendiente", no "gratis".` });
   return out;
+}
+
+// ---------------- Presupuesto del mes ----------------
+export const budgetId = (y, mi) => `bud-${y}-${mi}`;
+const ymOf = (y, mi) => `${y}-${String(mi + 1).padStart(2, '0')}`;
+const written = (v) => v != null && v !== '';
+
+// Últimos 3 meses con gastos antes del mes indicado. El primer mes que usaste la app
+// solo cuenta si empezaste en la primera semana; si no, el promedio saldría más bajo de lo real.
+function historyMonths(ym) {
+  const first = {};
+  store.all('movement').forEach((m) => {
+    if (m.data.tipo !== 'gasto' || !m.data.fecha) return;
+    const k = m.data.fecha.slice(0, 7);
+    if (!first[k] || m.data.fecha < first[k]) first[k] = m.data.fecha;
+  });
+  const all = Object.keys(first).sort();
+  return all.filter((k, i) => k < ym && (i > 0 || Number(first[k].slice(8, 10)) <= 7)).slice(-3);
+}
+
+// Pagos de una tarjeta o préstamo en el mes. Lo que cubre compras ya registradas
+// no se vuelve a descontar: esas compras ya contaron como gasto.
+function payments(accId, ym) {
+  const isBuy = (m) => m.data.tipo === 'gasto';
+  const movs = store.all('movement')
+    .filter((m) => m.data.cuenta === accId && (m.data.fecha || '').slice(0, 7) <= ym
+      && ['gasto', 'pago_tarjeta', 'pago_prestamo'].includes(m.data.tipo))
+    .sort((a, b) => a.data.fecha.localeCompare(b.data.fecha) || Number(isBuy(b)) - Number(isBuy(a)));
+  let porPagar = 0, pagado = 0, cubierto = 0;
+  movs.forEach((m) => {
+    const monto = n(m.data.monto);
+    if (isBuy(m)) { porPagar += monto; return; }
+    const c = Math.min(porPagar, monto);
+    porPagar -= c;
+    if (m.data.fecha.slice(0, 7) === ym) { pagado += monto; cubierto += c; }
+  });
+  return { porPagar, pagado, cubierto };
+}
+
+export function budget(y, mi) {
+  const s = store.settings();
+  const saved = store.get(budgetId(y, mi))?.data || {};
+  const ym = ymOf(y, mi);
+  const b = month(y, mi);
+  const now = new Date();
+  const cerrado = ym < ymOf(now.getFullYear(), now.getMonth());
+  const hist = historyMonths(ym);
+  const histMovs = store.all('movement').filter((m) => hist.includes((m.data.fecha || '').slice(0, 7)));
+  const avg = (test) => (hist.length ? Math.ceil(histMovs.filter(test).reduce((t, m) => t + n(m.data.monto), 0) / hist.length) : 0);
+  const deHist = `Promedio de ${hist.length === 1 ? 'tu último mes' : `tus últimos ${hist.length} meses`}`;
+  const falta = (plan, real) => (cerrado ? 0 : Math.max(0, plan - real));
+  const pick = (own, auto, fuente) => (written(own) ? { valor: n(own), auto, fuente: 'Lo escribiste tú', editado: true } : { valor: auto, auto, fuente, editado: false });
+
+  const cats = categories().map((c) => {
+    const real = b.byCat[c.id] || 0, meta = n(c.data.meta);
+    const prom = avg((m) => m.data.tipo === 'gasto' && m.data.categoria === c.id);
+    const [auto, fuente] = prom ? [prom, deHist] : meta ? [meta, 'Tu tope'] : real ? [real, 'Lo que llevas este mes'] : [0, 'Sin gastos registrados'];
+    const v = pick(saved.cats?.[c.id], auto, fuente);
+    return { id: c.id, name: c.data.name, icon: c.data.icon, real, apartado: falta(v.valor, real), ...v };
+  });
+  const known = new Set(cats.map((c) => c.id));
+  const sinCategoria = Object.entries(b.byCat).filter(([id]) => !known.has(id)).reduce((t, [, v]) => t + v, 0);
+
+  const pagos = debtAccounts().map((a) => {
+    const p = payments(a.id, ym);
+    const prom = avg((m) => m.data.cuenta === a.id && (m.data.tipo === 'pago_tarjeta' || m.data.tipo === 'pago_prestamo'));
+    const [auto, fuente] = written(a.data.cuota) ? [n(a.data.cuota), 'Tu cuota mensual'] : prom ? [prom, deHist] : p.pagado ? [p.pagado, 'Lo que llevas este mes'] : [0, 'Sin cuota escrita'];
+    const v = pick(saved.pagos?.[a.id], auto, fuente);
+    return { id: a.id, name: a.data.name, icon: a.data.tipo === 'prestamo' ? 'ti-building-bank' : 'ti-credit-card', real: p.pagado, cubierto: p.cubierto, usado: p.pagado - p.cubierto, apartado: falta(v.valor, p.pagado + p.porPagar), porPagar: p.porPagar, ...v };
+  });
+
+  const ahorro = { real: b.ahorro, ...pick(saved.ahorro, n(s.meta_ahorro_extra), 'Tu meta de ahorro') };
+  ahorro.apartado = falta(ahorro.valor, b.ahorro);
+
+  const planIngreso = n(s.quincena1) + n(s.quincena2);
+  const usaReal = b.ingresos > 0 && (cerrado || b.ingresos > planIngreso);
+  const ingreso = pick(saved.ingreso, usaReal ? b.ingresos : planIngreso, usaReal ? 'Lo que registraste' : 'Tus dos quincenas');
+
+  const sum = (rows, k) => rows.reduce((t, r) => t + r[k], 0);
+  const usado = b.gastos + sum(pagos, 'usado') + b.ahorro;
+  const apartado = sum(cats, 'apartado') + sum(pagos, 'apartado') + ahorro.apartado;
+  return {
+    ingreso, cats, pagos, ahorro, sinCategoria, cerrado, usado, apartado,
+    noDisponible: usado + apartado,
+    disponible: ingreso.valor - usado - apartado,
+    totalCats: sum(cats, 'valor'), gastado: b.gastos,
+    editado: ingreso.editado || ahorro.editado || cats.some((c) => c.editado) || pagos.some((p) => p.editado),
+  };
+}
+
+// ---------------- Cápsulas ----------------
+export function capsuleProgress(y) {
+  const porMes = CAPSULAS.map((c, i) => {
+    const d = store.get(`chk-${y}-${i}`)?.data || {};
+    return c.checks.filter((_, k) => d[`c${k}`]).length;
+  });
+  const total = CAPSULAS.reduce((t, c) => t + c.checks.length, 0);
+  const hechas = porMes.reduce((t, v) => t + v, 0);
+  return { porMes, total, hechas, progreso: hechas / total };
 }

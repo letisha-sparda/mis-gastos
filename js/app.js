@@ -6,10 +6,12 @@ import { toast, openSheet, closeSheet, download } from './ui.js';
 
 const ROUTES = {
   panel: { view: V.panel, label: 'Panel', icon: 'ti-layout-dashboard' },
+  presupuesto: { view: V.presupuesto, label: 'Presupuesto', icon: 'ti-calculator' },
   movs: { view: V.movs, label: 'Movimientos', icon: 'ti-receipt' },
   anual: { view: V.anual, label: 'Mi año', icon: 'ti-calendar-stats' },
   tarjetas: { view: V.tarjetas, label: 'Tarjetas', icon: 'ti-credit-card' },
   metas: { view: V.metas, label: 'Metas', icon: 'ti-target-arrow' },
+  aprende: { view: V.aprende, label: 'Aprende', icon: 'ti-book' },
   ajustes: { view: V.ajustes, label: 'Ajustes', icon: 'ti-settings' },
   mas: { view: V.mas, label: 'Más', icon: 'ti-dots', hidden: true },
 };
@@ -48,7 +50,7 @@ function shell(content) {
   const s = store.status;
   const nav = Object.entries(ROUTES).filter(([, r]) => !r.hidden)
     .map(([k, r]) => `<a class="nav-item ${st.route === k ? 'on' : ''}" href="#/${k}"><i class="ti ${r.icon}"></i>${r.label}</a>`).join('');
-  const moreOn = ['tarjetas', 'metas', 'ajustes', 'mas'].includes(st.route);
+  const moreOn = ['presupuesto', 'tarjetas', 'metas', 'aprende', 'ajustes', 'mas'].includes(st.route);
   const syncTxt = u ? (s.syncing ? 'Sincronizando…' : s.error ? 'Error al sincronizar' : s.online ? 'Sincronizado' : 'Sin señal · se sube después') : 'Modo local';
   return `<div class="shell">
     <aside class="side">
@@ -78,13 +80,15 @@ function render() {
   // Conservar el foco del buscador al volver a pintar.
   const active = document.activeElement;
   const keepSearch = active?.dataset?.act === 'search' ? active.selectionStart : null;
+  // Y el del campo de presupuesto o ajuste al que se acaba de pasar.
+  const keepId = active?.id && app.contains(active) ? active.id : null;
   const scroll = window.scrollY;
   app.innerHTML = shell(r.view(st));
   window.scrollTo(0, scroll);
   if (keepSearch != null) {
     const el = app.querySelector('[data-act="search"]');
     el.focus(); el.setSelectionRange(keepSearch, keepSearch);
-  }
+  } else if (keepId) document.getElementById(keepId)?.focus({ preventScroll: true });
 }
 
 function route() {
@@ -191,6 +195,18 @@ function setCheck(key, value) {
   store.put('checkin', { ...prev, [key]: value }, id);
 }
 
+// Guarda un monto del presupuesto del mes; null lo regresa al cálculo automático.
+function setBudget(group, id, value) {
+  const bid = C.budgetId(st.year, st.month);
+  const data = { ...(store.get(bid)?.data || {}) };
+  if (id) {
+    data[group] = { ...(data[group] || {}) };
+    if (value == null) delete data[group][id]; else data[group][id] = value;
+  } else if (value == null) delete data[group];
+  else data[group] = value;
+  store.put('budget', data, bid);
+}
+
 function csv() {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [['Fecha', 'Tipo', 'Categoría', '¿En qué fue?', 'Medio / destino', 'Monto', 'Nota']];
@@ -213,6 +229,11 @@ function handleAct(el, ev) {
     }
     case 'year': st.year += Number(el.dataset.d); persistView(); render(); break;
     case 'go-month': st.month = Number(el.dataset.m); persistView(); location.hash = '#/panel'; break;
+    case 'cap-month': st.month = Number(el.dataset.m); persistView(); render(); window.scrollTo(0, 0); break;
+    case 'budget-reset': setBudget(el.dataset.group, el.dataset.id, null); toast('Monto calculado de nuevo'); break;
+    case 'budget-reset-all':
+      if (confirm('Se borran los montos que escribiste en este mes. ¿Volver a calcular?')) { store.put('budget', {}, C.budgetId(st.year, st.month)); toast('Presupuesto calculado de nuevo'); }
+      break;
     case 'annual-tab': st.annualTab = el.dataset.v; persistView(); render(); break;
     case 'filter': if (el.tagName === 'BUTTON') { st.filter[el.dataset.k] = el.dataset.v; render(); } break;
     case 'new-mov': st.draftTipo = null; openSheet(V.movSheet(st)); break;
@@ -275,12 +296,19 @@ document.addEventListener('change', (ev) => {
   const a = el.dataset?.act;
   if (a === 'check') handleAct(el, ev);
   else if (a === 'filter') { st.filter[el.dataset.k] = el.value; render(); }
-  else if (a === 'setting') {
+  else if (a === 'budget') {
+    const v = el.value === '' ? null : Number(el.value);
+    if (!el.validity.valid && (v == null || v < 0)) { el.value = el.defaultValue; toast('Escribe un monto de cero o más'); return; }
+    el.defaultValue = el.value;
+    setBudget(el.dataset.group, el.dataset.id, v);
+    toast(v == null ? 'Monto calculado de nuevo' : 'Guardado');
+  } else if (a === 'setting') {
+    el.defaultValue = el.value;
     const v = el.value === '' ? null : Number(el.value);
     store.patch('settings', { [el.dataset.k]: v });
     if (el.dataset.k === 'year' && v) { st.year = v; persistView(); }
     toast('Guardado');
-  } else if (a === 'check-text') setCheck(el.dataset.k, el.value.trim());
+  } else if (a === 'check-text') { el.defaultValue = el.value; setCheck(el.dataset.k, el.value.trim()); }
   else if (a === 'import-json' && el.files?.[0]) {
     el.files[0].text().then((t) => {
       if (!confirm('Esto agrega o reemplaza datos con los del respaldo. ¿Continuar?')) return;
@@ -310,12 +338,21 @@ window.addEventListener('hashchange', route);
 window.matchMedia('(max-width: 860px)').addEventListener('change', render);
 
 let pendingRender = false;
-store.onChange(() => {
-  // Evitar repintar la pantalla mientras se escribe en un formulario de la hoja.
-  if (pendingRender) return;
-  pendingRender = true;
-  requestAnimationFrame(() => { pendingRender = false; render(); });
-});
+let pressing = false;
+// No repintar a medio escribir (se perdería el texto) ni a medio toque (se perdería el clic).
+const typing = () => {
+  const el = document.activeElement;
+  return Boolean(el && app.contains(el) && el.matches('input.input:not([type=search]), textarea') && el.value !== el.defaultValue);
+};
+function flush() {
+  if (!pendingRender || pressing || typing()) return;
+  pendingRender = false;
+  render();
+}
+store.onChange(() => { pendingRender = true; requestAnimationFrame(flush); });
+document.addEventListener('pointerdown', () => { pressing = true; }, true);
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => { pressing = false; setTimeout(flush, 0); }, true));
+document.addEventListener('focusout', () => setTimeout(flush, 0));
 
 (async function start() {
   app.innerHTML = '<div class="auth"><div class="auth-logo"><i class="ti ti-flower"></i></div></div>';

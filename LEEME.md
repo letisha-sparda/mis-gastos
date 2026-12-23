@@ -5,10 +5,12 @@ App para controlar tus gastos mes a mes con proyección anual. Se instala en el 
 ## Qué tiene
 
 - **Panel del mes**: cuánto depositaste y gastaste, cuánto te queda del tope, deuda total, topes por categoría, distribución y señales.
+- **Presupuesto**: cuánto tienes disponible, cuánto ya usaste y cuánto está apartado. Se calcula con lo que has registrado y puedes cambiar cada monto por mes.
 - **Movimientos**: tu diario. Hay cinco tipos: Gasto, Ingreso, Pago de tarjeta, Pago de préstamo y Ahorro extra.
 - **Mi año**: plan contra real de los 12 meses, por quincena y por categoría, y la proyección de cómo cierras diciembre.
 - **Tarjetas y préstamo**: saldo estimado, uso del límite, cuotas y compras a meses sin intereses.
-- **Metas**: el colchón de tranquilidad, el fondo de nómina, el check-in del mes y la lección del mes.
+- **Metas**: el colchón de tranquilidad, el fondo de nómina, y el check-in del mes.
+- **Aprende**: 12 cápsulas de educación financiera con su checklist y tu avance del año (de `Mis_finanzas_2027.xlsx`).
 - **Ajustes**: tu punto de partida, los topes por categoría, tus cuentas, respaldo y exportar a Excel (CSV).
 
 Los datos de arranque (ingresos, topes, tarjetas y deudas) vienen de tu archivo `MIS GASTOS.xlsx`.
@@ -56,6 +58,9 @@ La primera vez toca **"Es mi primera vez"**, crea tu acceso con tu correo y conf
 - La **proyección anual** usa el promedio de tus meses completos. Si todavía no hay meses completos, usa tu plan.
 - El **saldo de las tarjetas** es una estimación: saldo inicial + compras − abonos, sin intereses.
 
+- El **presupuesto del mes** usa el promedio de tus últimos 3 meses registrados. Sin historial, usa tu tope. **Disponible** = ingreso − lo ya usado − lo apartado (presupuestado y aún sin gastar).
+- Un pago de tarjeta que cubre compras ya registradas no se descuenta otra vez del disponible.
+
 ## Actualizar la app después
 
-Cuando cambie algo, sube los archivos nuevos al repositorio y cambia `VERSION` en `sw.js` (por ejemplo `mis-gastos-v2`). Así los celulares bajan la nueva versión.
+Cuando cambie algo, sube los archivos nuevos al repositorio y cambia `VERSION` en `sw.js` (por ejemplo `mis-gastos-v3`). Así los celulares bajan la nueva versión.

@@ -1,4 +1,4 @@
-// Datos de arranque tomados de "MIS GASTOS.xlsx" (hojas Mi punto de partida, Mi plan, Mis tarjetas, Metas, Aprende).
+// Datos de arranque tomados de "MIS GASTOS.xlsx" (hojas Mi punto de partida, Mi plan, Mis tarjetas, Metas).
 
 export const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 export const MESES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -18,19 +18,140 @@ export const CHECKS = [
   ['evite', 'Evité compras impulsivas'],
 ];
 
-export const LECCIONES = [
-  ['La foto real', 'Tener $15,000 en depósitos no equivale a tener $15,000 libres.', 'Anota cada ingreso y cada compra durante 30 días.'],
-  ['Regla 24 horas', 'Una compra impulsiva pierde fuerza cuando pasa un día.', 'Todo capricho de más de $300 espera 24 horas.'],
-  ['Necesidad o gusto', 'Renta, gasolina y alimento de tu gata no compiten con cafés.', 'Marca tus compras como esenciales o flexibles.'],
-  ['Presupuesto por quincena', 'Apartar dinero antes de gastarlo es más fácil que ahorrar sobrantes.', 'Separa renta y obligaciones en cuanto cobres.'],
-  ['Tarjeta ≠ ingreso', 'El límite de tus tarjetas no es extensión de tu sueldo.', 'No uses crédito para algo que no podrías pagar con tu ingreso.'],
-  ['Meses sin intereses', 'MSI no elimina deudas, solo reparte el pago y compromete meses futuros.', 'Anota las cuotas MSI y su fecha de término.'],
-  ['Fecha de corte y pago', 'La fecha de corte arma tu estado de cuenta; la fecha límite marca cuándo pagar.', 'Registra días de corte y pago de cada tarjeta.'],
-  ['Pago para no generar intereses', 'No siempre equivale al mínimo ni al saldo total de la tarjeta.', 'Confirma con el banco el importe exacto antes de pagar.'],
-  ['Fondo de emergencia', 'El ahorro para imprevistos debe ser accesible y separado del dinero diario.', 'Acumula una pequeña reserva e impide compras casuales con ella.'],
-  ['Gastos hormiga', 'Los gastos pequeños pueden sumar miles sin que lo notes.', 'Haz un conteo real de cafés, delivery y compras rápidas.'],
-  ['Intereses de préstamos', 'No solo importa lo que te prestaron; también el costo total y la tasa.', 'Consulta tu contrato: tasa, CAT, cuotas y total a pagar.'],
-  ['Cierre con calma', 'Tu sistema sirve si te ayuda a decidir sin castigarte.', 'Revisa qué categoría te sorprendió y ajusta el plan del próximo año.'],
+// Cápsulas y checklist de "Mis_finanzas_2027.xlsx" (hoja Mi plan personal), una por mes.
+export const CAPSULAS = [
+  {
+    titulo: '¿En qué se me fue el dinero?',
+    texto: 'Al revisar mis gastos, cuento cada compra una sola vez. Si ya anoté el súper cuando pagué con tarjeta, registro el pago de la tarjeta como un movimiento entre cuentas.',
+    checks: [
+      'Anoté cuánto recibo al mes después de descuentos.',
+      'Registré mis gastos durante siete días.',
+      'Separé gastos fijos y variables.',
+      'Revisé las suscripciones que ya no uso.',
+      'Elegí una meta de ahorro con monto y fecha.',
+    ],
+  },
+  {
+    titulo: 'Mi límite de gasto',
+    texto: 'El banco fija mi línea de crédito. Yo fijo cuánto puedo pagar. Si después de cubrir mis compromisos me quedan $2,000, ese es mi margen aunque la app muestre $15,000 disponibles.',
+    checks: [
+      'Consulté el límite de cada tarjeta de crédito (TDC).',
+      'Anoté la fecha de corte y la fecha límite de pago.',
+      'Resté mis gastos básicos y pagos pendientes de mi ingreso.',
+      'Fijé un tope de gasto para todas mis tarjetas juntas.',
+      'Aparté el dinero para cubrir mis nuevas compras.',
+    ],
+  },
+  {
+    titulo: '¿Qué monto pago en mi TDC?',
+    texto: 'El corte cierra el periodo de compras. Pagar el mínimo a tiempo mantiene mi cuenta al corriente, pero el saldo pendiente puede generar intereses. Busco el monto para no generar intereses y su fecha límite.',
+    checks: [
+      'Descargué mi estado de cuenta más reciente.',
+      'Comparé el mínimo con el pago para no generar intereses.',
+      'Revisé los intereses y las comisiones del periodo.',
+      'Programé una alerta antes del vencimiento.',
+      'Definí cuánto pagaré y cuándo haré el depósito.',
+    ],
+  },
+  {
+    titulo: 'Mi fondo de ahorro',
+    texto: 'Para estimar mi fondo, sumo mis aportaciones y las de mi empresa, si aplican. Reviso las reglas de retiro antes de contar con ese dinero para un gasto próximo.',
+    checks: [
+      'Revisé el descuento en mi recibo de nómina.',
+      'Confirmé si mi empresa aporta y cuánto.',
+      'Consulté las condiciones de retiro.',
+      'Anoté la fecha estimada de entrega y el monto esperado.',
+      'Elegí para qué quiero usar ese dinero.',
+    ],
+  },
+  {
+    titulo: 'Mi fondo de emergencia',
+    texto: 'Una urgencia puede llegar antes de que me entreguen el fondo de ahorro. Por eso guardo dinero de fácil acceso. Puedo empezar con una semana de gastos básicos y avanzar hacia tres a seis meses.',
+    checks: [
+      'Sumé mis gastos básicos mensuales.',
+      'Calculé cuánto necesito para cubrir una semana.',
+      'Elegí dónde guardar el dinero para tenerlo disponible.',
+      'Definí qué situaciones justifican usarlo.',
+      'Programé una aportación que puedo mantener.',
+    ],
+  },
+  {
+    titulo: 'Un plan para mi ahorro',
+    texto: 'Si recibiera $10,000, podría usar $4,000 para deuda con intereses, $3,000 para emergencias, $2,000 para una meta y $1,000 para disfrutar. Ajusto el reparto según mis prioridades.',
+    checks: [
+      'Actualicé el monto que espero recibir.',
+      'Identifiqué las deudas que me generan intereses.',
+      'Decidí cuánto reservar para emergencias.',
+      'Asigné dinero a una meta y a un gusto personal.',
+      'Comprobé que la suma cabe en el monto esperado.',
+    ],
+  },
+  {
+    titulo: '¿Cuánto suman mis mensualidades?',
+    texto: 'Una compra de $6,000 a 12 meses sin intereses suma $500 al mes. Si ya pago $900 por el celular y $650 por la televisión, tendré que cubrir $2,050 al mes mientras coincidan las tres.',
+    checks: [
+      'Hice una lista de mis compras a meses sin intereses.',
+      'Anoté el último pago de cada compra.',
+      'Sumé las mensualidades que coinciden este mes.',
+      'Calculé cuánto me queda después de pagarlas.',
+      'Decidí si puedo asumir otra mensualidad.',
+    ],
+  },
+  {
+    titulo: '¿Qué deuda pago primero?',
+    texto: 'Si tengo varias deudas, mantengo los pagos requeridos en todas. Puedo dirigir el dinero extra a la tasa más alta para reducir intereses o al saldo más pequeño para cerrar una deuda pronto.',
+    checks: [
+      'Anoté el saldo de cada deuda.',
+      'Comparé las tasas anuales.',
+      'Reservé los pagos requeridos de este mes.',
+      'Elegí cuál tendrá prioridad si me sobra dinero.',
+      'Definí el abono extra o mi siguiente meta de ahorro.',
+    ],
+  },
+  {
+    titulo: '¿Cómo llego a la quincena?',
+    texto: 'Si compro despensa con crédito porque se acabó mi dinero, reviso cuánto me faltó y en qué momento. Esa cifra me ayuda a ajustar la próxima quincena y a detectar gastos que puedo anticipar.',
+    checks: [
+      'Revisé mis compras de los últimos días de la quincena.',
+      'Identifiqué cuáles dependían del siguiente depósito.',
+      'Calculé cuánto necesito hasta el próximo pago.',
+      'Aparté primero el dinero de comida y transporte.',
+      'Probé una semana con un presupuesto diario.',
+    ],
+  },
+  {
+    titulo: 'Diciembre empieza en octubre',
+    texto: 'Divido lo que me falta ahorrar para las fiestas entre las quincenas disponibles. Si necesito $4,800 y quedan cuatro quincenas, tendría que separar $1,200 en cada una o ajustar mis planes.',
+    checks: [
+      'Calculé mis gastos de regalos, reuniones y viajes.',
+      'Revisé cuánto tengo ahorrado para las fiestas.',
+      'Conté las quincenas que faltan antes de las compras.',
+      'Calculé cuánto puedo apartar por quincena.',
+      'Reservé dinero para los primeros pagos de enero.',
+    ],
+  },
+  {
+    titulo: '¿De verdad es una oferta?',
+    texto: 'Si algo costaba $2,000 y hoy cuesta $1,500, ahorro $500 solo si ya pensaba comprarlo a ese precio original. Si surgió por la promoción, estoy agregando $1,500 a mis gastos.',
+    checks: [
+      'Hice mi lista antes del Buen Fin.',
+      'Comparé el precio anterior con el de oferta.',
+      'Revisé el costo total con envío y comisiones.',
+      'Sumé la nueva mensualidad a las que ya tengo.',
+      'Esperé 48 horas antes de decidir una compra imprevista.',
+    ],
+  },
+  {
+    titulo: '¿Qué hago con lo que recibí?',
+    texto: 'Reviso los depósitos reales del fondo y del aguinaldo. Primero aparto lo que vence en enero. Después ajusto mi plan de ahorro, pagos y gustos con el dinero disponible, sin contar dos veces lo que ya asigné.',
+    checks: [
+      'Confirmé los depósitos que recibí.',
+      'Aparté lo necesario para enero.',
+      'Revisé si puedo reducir alguna deuda con intereses.',
+      'Transferí el ahorro que decidí conservar.',
+      'Fijé mi presupuesto para las fiestas y una meta para 2028.',
+    ],
+  },
 ];
 
 const cat = (id, name, hoy, meta, tipo, nota, icon, sort) =>
